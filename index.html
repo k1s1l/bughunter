@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syntax Striker: 18 Modules Edition</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
+        :root {
+            --js-color: #f7df1e; --css-color: #264de4; --html-color: #e34f26;
+            --neon-green: #00ff41; --error-red: #ff4444; --terminal-bg: #030303;
+        }
+        body { margin: 0; background: #000; color: #fff; font-family: 'Courier Prime', monospace; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        #game-wrapper { display: grid; grid-template-columns: 280px 700px 300px; gap: 15px; padding: 10px; background: #0a0a0a; border: 1px solid #333; border-radius: 12px; }
+        .sidebar { background: var(--terminal-bg); padding: 15px; border: 1px solid #1a1a1a; border-radius: 6px; overflow-y: auto; max-height: 700px; }
+        
+        /* СТИЛІЗАЦІЯ МАПИ (COMPILATION MAP) */
+        .category-title { margin-top: 15px; padding: 12px; text-align: center; font-weight: bold; border-radius: 4px; cursor: pointer; border: 2px solid transparent; text-transform: uppercase; }
+        .category-title.active { border-color: #fff; box-shadow: 0 0 15px rgba(255,255,255,0.2); }
+        .js-bg { background: var(--js-color); color: #000; }
+        .css-bg { background: var(--css-color); color: #fff; }
+        .html-bg { background: var(--html-color); color: #fff; }
+        
+        .topic-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin: 8px 0; color: #666; transition: 0.3s; }
+        .topic-row.active-topic { color: #fff; font-weight: bold; }
+        .topic-row.done { color: var(--neon-green); }
+        .done-mark { color: var(--neon-green); font-weight: bold; }
+
+        #canvas-container { position: relative; background: #000; border: 2px solid #2a2a2a; overflow: hidden; }
+        canvas { display: block; }
+        
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.96); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; text-align: center; }
+        .quest-card { background: #000; border: 2px solid var(--neon-green); padding: 25px; width: 85%; box-shadow: 0 0 50px rgba(0,255,65,0.2); }
+        .quest-opt { display: block; width: 100%; margin: 8px 0; background: #0a0a0a; border: 1px solid #333; color: #fff; padding: 12px; cursor: pointer; font-family: 'Courier Prime', monospace; }
+        .quest-opt:hover { background: var(--neon-green); color: #000; }
+        
+        .main-btn { background: transparent; border: 2px solid var(--neon-green); color: var(--neon-green); padding: 15px 40px; cursor: pointer; font-family: 'Courier Prime', monospace; font-weight: bold; text-transform: uppercase; }
+        .main-btn:hover { background: var(--neon-green); color: #000; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div class="sidebar">
+        <h3 style="color:var(--neon-green); margin-top:0;">СИСТЕМА_СТАТУС</h3>
+        <p style="font-size: 0.7rem; color:#666;">БАЛИ:</p>
+        <div id="score-ui" style="font-size: 2.5rem; color: var(--neon-green);">0</div>
+        
+        <div style="margin-top:20px; padding:10px; border:1px solid #333; font-size:0.8rem;">
+            <strong style="color:var(--neon-green)">УПРАВЛІННЯ:</strong><br>
+            ← → : Рух<br>
+            SPACE : Постріл<br>
+            CLICK : Вибір модуля
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="start-screen" class="overlay">
+            <h1 style="color:var(--js-color); font-size: 3rem; margin:0;">SYNTAX_STRIKER</h1>
+            <p style="color: var(--neon-green); letter-spacing: 2px;">[ ЗАГРУЗКА 18 МОДУЛІВ... ]</p>
+            <button class="main-btn" onclick="startGame()">ПОЧАТИ ТЕСТУВАННЯ</button>
+        </div>
+        <div id="quest-overlay" class="overlay" style="display:none">
+            <div class="quest-card" id="quest-content"></div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <h3 style="text-align:center; font-size: 0.9rem; letter-spacing: 1px;">COMPILATION_MAP</h3>
+        
+        <div class="category-title js-bg active" id="btn-js" onclick="switchMode('JS')">JavaScript</div>
+        <div id="js-list"></div>
+        
+        <div class="category-title css-bg" id="btn-css" onclick="switchMode('CSS')">CSS</div>
+        <div id="css-list"></div>
+        
+        <div class="category-title html-bg" id="btn-html" onclick="switchMode('HTML')">HTML</div>
+        <div id="html-list"></div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 700; canvas.height = 650;
+
+let score = 0;
+let gameActive = false;
+let currentCategory = 'JS';
+
+// 18 ТЕМ (6 JAVASCRIPT, 6 CSS, 6 HTML)
+const DATA = {
+    JS: { color: '#f7df1e', topics: [
+        { id: 1, name: "Variables", words: ["let", "const"], goal: 3, count: 0, done: false, quest: { q: "Як оголосити змінну, яку не можна змінити?", opts: ["let", "var", "const"], a: "const" } },
+        { id: 2, name: "Logic", words: ["&&", "||"], goal: 3, count: 0, done: false, quest: { q: "Який оператор означає логічне 'АБО'?", opts: ["&&", "||", "!"], a: "||" } },
+        { id: 3, name: "Functions", words: ["=>", "return"], goal: 3, count: 0, done: false, quest: { q: "Стрілочна функція пишеться як...", opts: ["->", "=>", "=="], a: "=>" } },
+        { id: 4, name: "Arrays", words: ["push", "pop"], goal: 3, count: 0, done: false, quest: { q: "Як додати елемент в кінець масиву?", opts: ["push()", "pop()", "shift()"], a: "push()" } },
+        { id: 5, name: "DOM", words: ["query", "body"], goal: 3, count: 0, done: false, quest: { q: "Метод для пошуку елемента в DOM?", opts: ["querySelector", "search", "find"], a: "querySelector" } },
+        { id: 6, name: "Async", words: ["await", "fetch"], goal: 3, count: 0, done: false, quest: { q: "Ключове слово для очікування промісу?", opts: ["wait", "await", "then"], a: "await" } }
+    ]},
+    CSS: { color: '#264de4', topics: [
+        { id: 7, name: "Selectors", words: [".class", "#id"], goal: 3, count: 0, done: false, quest: { q: "Який символ вибирає елемент за ID?", opts: [".", "#", "*"], a: "#" } },
+        { id: 8, name: "Box Model", words: ["padding", "margin"], goal: 3, count: 0, done: false, quest: { q: "Зовнішній відступ елемента це...", opts: ["padding", "border", "margin"], a: "margin" } },
+        { id: 9, name: "Layout", words: ["flex", "grid"], goal: 3, count: 0, done: false, quest: { q: "Властивість для створення сітки?", opts: ["flex", "grid", "block"], a: "grid" } },
+        { id: 10, name: "Position", words: ["fixed", "sticky"], goal: 3, count: 0, done: false, quest: { q: "Елемент, що не рухається при скролі?", opts: ["relative", "fixed", "static"], a: "fixed" } },
+        { id: 11, name: "Flexbox", words: ["center", "wrap"], goal: 3, count: 0, done: false, quest: { q: "Вирівнювання по головній осі?", opts: ["justify-content", "align-items", "display"], a: "justify-content" } },
+        { id: 12, name: "Animate", words: ["keyframe", "ease"], goal: 3, count: 0, done: false, quest: { q: "Правило для створення анімації?", opts: ["@keyframes", "@media", "@import"], a: "@keyframes" } }
+    ]},
+    HTML: { color: '#e34f26', topics: [
+        { id: 13, name: "Base", words: ["html", "head"], goal: 3, count: 0, done: false, quest: { q: "Де розміщується заголовок сторінки <title>?", opts: ["<body>", "<head>", "<section>"], a: "<head>" } },
+        { id: 14, name: "Semantic", words: ["main", "nav"], goal: 3, count: 0, done: false, quest: { q: "Тег для навігаційного меню?", opts: ["<header>", "<nav>", "<ul>"], a: "<nav>" } },
+        { id: 15, name: "Links", words: ["href", "target"], goal: 3, count: 0, done: false, quest: { q: "Атрибут для адреси посилання?", opts: ["src", "href", "link"], a: "href" } },
+        { id: 16, name: "Media", words: ["img", "alt"], goal: 3, count: 0, done: false, quest: { q: "Текст, якщо картинка не завантажилась?", opts: ["title", "src", "alt"], a: "alt" } },
+        { id: 17, name: "Forms", words: ["input", "label"], goal: 3, count: 0, done: false, quest: { q: "Який 'type' у поля для пароля?", opts: ["text", "password", "hidden"], a: "password" } },
+        { id: 18, name: "Tables", words: ["tr", "td"], goal: 3, count: 0, done: false, quest: { q: "Тег для комірки таблиці?", opts: ["<tr>", "<th>", "<td>"], a: "<td>" } }
+    ]}
+};
+
+let bullets = [], blocks = [], frames = 0;
+const player = { x: 325, y: 550, w: 60, h: 70, speed: 12, cooldown: 0 };
+const keys = {};
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+function startGame() {
+    document.getElementById('start-screen').style.display = 'none';
+    gameActive = true;
+    initProgress();
+    gameLoop();
+}
+
+function switchMode(cat) {
+    currentCategory = cat;
+    document.querySelectorAll('.category-title').forEach(el => el.classList.remove('active'));
+    document.getElementById(`btn-${cat.toLowerCase()}`).classList.add('active');
+}
+
+function initProgress() {
+    ['JS', 'CSS', 'HTML'].forEach(cat => {
+        const container = document.getElementById(`${cat.toLowerCase()}-list`);
+        container.innerHTML = '';
+        DATA[cat].topics.forEach(t => {
+            const statusClass = t.done ? 'done' : (t.count > 0 ? 'active-topic' : '');
+            const progressTxt = t.done ? 'OK' : `${t.count}/${t.goal}`;
+            container.innerHTML += `<div class="topic-row ${statusClass}"><span>${t.name}</span><span class="${t.done ? 'done-mark' : ''}">${progressTxt}</span></div>`;
+        });
+    });
+}
+
+function showQuest(topic) {
+    gameActive = false;
+    const overlay = document.getElementById('quest-overlay');
+    overlay.style.display = 'flex';
+    document.getElementById('quest-content').innerHTML = `
+        <h2 style="color:var(--neon-green)">МОДУЛЬ ЗАВЕРШЕНО: ${topic.name}</h2>
+        <p style="margin:20px 0;">${topic.quest.q}</p>
+        ${topic.quest.opts.map(o => `<button class="quest-opt" onclick="checkAnswer('${o}', '${topic.quest.a}')">${o}</button>`).join('')}
+    `;
+}
+
+window.checkAnswer = (sel, cor) => {
+    if(sel === cor) {
+        score += 500;
+        document.getElementById('quest-overlay').style.display = 'none';
+        gameActive = true;
+        initProgress();
+        gameLoop();
+    } else {
+        alert("ПОМИЛКА! СПРОБУЙТЕ ЩЕ РАЗ");
+    }
+}
+
+function gameLoop() {
+    if (!gameActive) return;
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    if(keys['ArrowLeft'] && player.x > 0) player.x -= player.speed;
+    if(keys['ArrowRight'] && player.x < canvas.width - player.w) player.x += player.speed;
+
+    if(keys['Space'] && player.cooldown === 0) {
+        bullets.push({ x: player.x + 27, y: player.y, w: 6, h: 25, color: DATA[currentCategory].color });
+        player.cooldown = 12;
+    }
+    if(player.cooldown > 0) player.cooldown--;
+
+    bullets.forEach((b, i) => {
+        b.y -= 15;
+        ctx.fillStyle = b.color;
+        ctx.shadowBlur = 10; ctx.shadowColor = b.color;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        if(b.y < -50) bullets.splice(i, 1);
+    });
+    ctx.shadowBlur = 0;
+
+    frames++;
+    if(frames % 80 === 0) {
+        let topic = DATA[currentCategory].topics.find(t => !t.done) || DATA[currentCategory].topics[0];
+        let word = topic.words[Math.floor(Math.random()*topic.words.length)];
+        blocks.push({ x: Math.random()*580+20, y: -40, w: 130, h: 40, text: word, color: DATA[currentCategory].color, topicName: topic.name });
+    }
+
+    blocks.forEach((block, i) => {
+        block.y += 1.8;
+        bullets.forEach((b, bi) => {
+            if(b.x < block.x + block.w && b.x + b.w > block.x && b.y < block.y + block.h && b.y + b.h > block.y) {
+                bullets.splice(bi, 1); blocks.splice(i, 1);
+                score += 50;
+                let t = DATA[currentCategory].topics.find(x => x.name === block.topicName);
+                if(t && !t.done) { 
+                    t.count++; 
+                    if(t.count >= t.goal) { t.done = true; showQuest(t); } 
+                }
+                document.getElementById('score-ui').innerText = score;
+                initProgress();
+            }
+        });
+        ctx.fillStyle = block.color; ctx.fillRect(block.x, block.y, block.w, block.h);
+        ctx.fillStyle = (currentCategory === 'JS') ? '#000' : '#fff';
+        ctx.font = 'bold 12px Courier Prime'; ctx.textAlign = 'center';
+        ctx.fillText(block.text.toUpperCase(), block.x + block.w/2, block.y + 25);
+        if(block.y > canvas.height) { blocks.splice(i, 1); }
+    });
+
+    // ПУШКА
+    ctx.fillStyle = '#222'; ctx.fillRect(player.x, player.y + 20, player.w, 40);
+    ctx.fillStyle = DATA[currentCategory].color; ctx.fillRect(player.x + 20, player.y, 20, 30);
+    
+    requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
